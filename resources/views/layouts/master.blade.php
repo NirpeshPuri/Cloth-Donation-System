@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', 'Cloth Bank')</title>
 
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -218,8 +219,9 @@
                 </div>
 
                 <!-- LINKS -->
-                <div class="hidden md:flex items-center space-x-8">
-                    <a href="{{ route('user.home') }}" class="text-gray-700 hover:text-teal-600">Home</a>
+                <div class="hidden md:flex items-center space-x-6">
+                    <a href="{{ route('user.home') }}" style="margin: 0; padding: 0;"
+                        class="text-gray-700 hover:text-teal-600">Home</a>
                     <a href="{{ route('user.donate') }}" class="text-gray-700 hover:text-teal-600">Donate</a>
                     <a href="{{ route('user.my-donations') }}" class="text-gray-700 hover:text-teal-600">My
                         Donations</a>
@@ -236,6 +238,350 @@
                             {{ isset($cartCount) ? $cartCount : 0 }}
                         </span>
                     </a>
+
+                    {{-- @auth
+                        <div x-data="{
+                            isOpen: false,
+                            notifications: [],
+                            unreadCount: 0,
+                            userId: {{ auth()->id() }},
+                            echoInstance: null,
+                            toggle() { this.isOpen = !this.isOpen; },
+                            init() {
+                                fetch('{{ route('user.notifications.latest') }}')
+                                    .then(r => r.json())
+                                    .then(d => {
+                                        this.notifications = d.notifications || [];
+                                        this.unreadCount = d.unread_count || 0;
+                                    });
+                                this.waitForEcho();
+                            },
+                            waitForEcho() {
+                                if (typeof window.Echo !== 'undefined') {
+                                    this.listenForNotifications();
+                                } else {
+                                    window.addEventListener('echo:ready', () => this.listenForNotifications(), { once: true });
+                                }
+                            },
+                            listenForNotifications() {
+                                if (this.echoInstance || typeof window.Echo === 'undefined') return;
+
+                                this.echoInstance = window.Echo.private('user.' + this.userId)
+                                    .listen('.notification.new', (e) => this.upsertNotification(e));
+                            },
+                            upsertNotification(e) {
+                                const existing = this.notifications.find(notification => notification.id === e.id);
+
+                                if (existing) {
+                                    Object.assign(existing, {
+                                        message: e.message,
+                                        is_read: e.is_read,
+                                        time_ago: e.time_ago || 'Just now',
+                                    });
+                                } else {
+                                    this.notifications.unshift({
+                                        id: e.id,
+                                        message: e.message,
+                                        is_read: e.is_read,
+                                        time_ago: e.time_ago || 'Just now',
+                                    });
+                                }
+
+                                this.unreadCount = this.notifications.filter(notification => !notification.is_read).length;
+                            },
+                            markRead(id) {
+                                fetch('/notifications/' + id + '/read', {
+                                    method: 'POST',
+                                    headers: {
+                                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                                        'Content-Type': 'application/json'
+                                    }
+                                }).then(r => r.json()).then(d => {
+                                    if (d.success) {
+                                        const n = this.notifications.find(x => x.id === id);
+                                        if (n) {
+                                            n.is_read = true;
+                                            this.unreadCount--;
+                                        }
+                                    }
+                                });
+                            },
+                            markAllRead() {
+                                fetch('{{ route('user.notifications.mark-read') }}', {
+                                    method: 'POST',
+                                    headers: {
+                                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                                        'Content-Type': 'application/json'
+                                    }
+                                }).then(r => r.json()).then(d => {
+                                    if (d.success) {
+                                        this.unreadCount = 0;
+                                        this.notifications.forEach(n => n.is_read = true);
+                                    }
+                                });
+                            }
+                        }" class="relative inline-block">
+                            <button @click="toggle()" class="relative p-2 text-gray-700 hover:text-teal-600 transition">
+                                <i class="fas fa-bell text-xl"></i>
+                                <span x-show="unreadCount > 0" x-text="unreadCount"
+                                    class="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full px-1.5 py-0.5 min-w-[18px] text-center">
+                                </span>
+                            </button>
+                            <div x-show="isOpen" @click.away="isOpen = false"
+                                class="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-xl shadow-xl overflow-hidden z-50 max-h-[500px]">
+                                <div class="p-4 border-b border-gray-200 flex justify-between items-center">
+                                    <h3 class="font-bold text-gray-800">Notifications</h3>
+                                    <button x-show="unreadCount > 0" @click="markAllRead()"
+                                        class="text-sm text-teal-600 hover:text-teal-700">
+                                        Mark all as read
+                                    </button>
+                                </div>
+                                <div class="overflow-y-auto max-h-80">
+                                    <template x-for="notification in notifications" :key="notification.id">
+                                        <div class="p-4 border-b border-gray-100 hover:bg-gray-50 transition cursor-pointer"
+                                            :class="notification.is_read ? '' : 'bg-blue-50'"
+                                            @click="markRead(notification.id)">
+                                            <div class="flex items-start gap-3">
+                                                <div class="flex-shrink-0 mt-1">
+                                                    <i class="fas fa-bell text-teal-500"></i>
+                                                </div>
+                                                <div class="flex-1 min-w-0">
+                                                    <p class="text-sm text-gray-800" x-text="notification.message"></p>
+                                                    <p class="text-xs text-gray-500" x-text="notification.time_ago"></p>
+                                                </div>
+                                                <template x-if="!notification.is_read">
+                                                    <span
+                                                        class="flex-shrink-0 w-2 h-2 bg-blue-500 rounded-full mt-2"></span>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </template>
+                                    <template x-if="notifications.length === 0">
+                                        <div class="p-8 text-center text-gray-500">
+                                            <i class="fas fa-bell-slash text-3xl mb-2 block"></i>
+                                            <p>No notifications</p>
+                                        </div>
+                                    </template>
+                                </div>
+                                <div class="p-3 border-t border-gray-200 text-center">
+                                    <a href="{{ route('user.notifications') }}"
+                                        class="text-sm text-teal-600 hover:text-teal-700">
+                                        View all notifications
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    @endauth --}}
+
+                    @auth
+                        <!-- 🔔 NOTIFICATION BELL WITH TOAST -->
+                        <div x-data="{
+                            isOpen: false,
+                            notifications: [],
+                            unreadCount: 0,
+                            userId: {{ auth()->id() }},
+                            echoInstance: null,
+                            isListening: false,
+                        
+                            init() {
+                                this.loadNotifications();
+                                this.waitForEcho();
+                            },
+                        
+                            waitForEcho() {
+                                let attempts = 0;
+                                const maxAttempts = 15;
+                                const checkEcho = setInterval(() => {
+                                    attempts++;
+                                    if (typeof window.Echo !== 'undefined' && window.Echo && typeof window.Echo.private === 'function') {
+                                        clearInterval(checkEcho);
+                                        this.listenForNotifications();
+                                        console.log('✅ Echo connected for user ' + this.userId);
+                                    } else if (attempts >= maxAttempts) {
+                                        clearInterval(checkEcho);
+                                        console.log('⚠️ Echo not available after ' + maxAttempts + ' attempts');
+                                    }
+                                }, 500);
+                            },
+                        
+                            loadNotifications() {
+                                fetch('{{ route('user.notifications.latest') }}')
+                                    .then(response => response.json())
+                                    .then(data => {
+                                        this.notifications = data.notifications || [];
+                                        this.unreadCount = data.unread_count || 0;
+                                    })
+                                    .catch(error => console.error('Error loading notifications:', error));
+                            },
+                        
+                            listenForNotifications() {
+                                if (this.isListening) return;
+                                if (typeof window.Echo === 'undefined' || typeof window.Echo.private !== 'function') return;
+                        
+                                try {
+                                    this.echoInstance = window.Echo.private('user.' + this.userId)
+                                        .listen('.notification.new', (e) => {
+                                            console.log('🔔 New notification received:', e);
+                                            this.upsertNotification(e);
+                                        });
+                                    this.isListening = true;
+                                    console.log('✅ Listening for notifications on user.' + this.userId);
+                                } catch (error) {
+                                    console.error('Error setting up Echo listener:', error);
+                                }
+                            },
+                        
+                            upsertNotification(e) {
+                                const existing = this.notifications.find(notification => notification.id === e.id);
+                        
+                                if (existing) {
+                                    Object.assign(existing, {
+                                        message: e.message,
+                                        is_read: e.is_read,
+                                        time_ago: e.time_ago || 'Just now',
+                                    });
+                                } else {
+                                    this.notifications.unshift({
+                                        id: e.id,
+                                        message: e.message,
+                                        is_read: e.is_read,
+                                        time_ago: e.time_ago || 'Just now',
+                                    });
+                                }
+                        
+                                this.unreadCount = this.notifications.filter(notification => !notification.is_read).length;
+                        
+                                // 🔔 SHOW TOAST POPUP
+                                this.showToast(e.message);
+                            },
+                        
+                            // 🔔 TOAST METHOD
+                            showToast(message) {
+                                const existingToast = document.querySelector('.toast-message');
+                                if (existingToast) existingToast.remove();
+                        
+                                const toast = document.createElement('div');
+                                toast.className = 'toast-message toast-success';
+                        
+                                // Create the toast content using DOM methods instead of template literals
+                                const icon = document.createElement('i');
+                                icon.className = 'fas fa-bell text-xl';
+                        
+                                const textSpan = document.createElement('span');
+                                textSpan.textContent = message;
+                        
+                                const flexDiv = document.createElement('div');
+                                flexDiv.className = 'flex items-center gap-3';
+                                flexDiv.appendChild(icon);
+                                flexDiv.appendChild(textSpan);
+                        
+                                const closeSpan = document.createElement('span');
+                                closeSpan.className = 'toast-close';
+                                closeSpan.innerHTML = '&times;';
+                                closeSpan.onclick = function() {
+                                    this.parentElement.remove();
+                                };
+                        
+                                toast.appendChild(flexDiv);
+                                toast.appendChild(closeSpan);
+                        
+                                document.body.appendChild(toast);
+                        
+                                setTimeout(() => {
+                                    if (toast.parentElement) toast.remove();
+                                }, 5000);
+                            },
+                        
+                            toggleDropdown() {
+                                this.isOpen = !this.isOpen;
+                            },
+                        
+                            markRead(id) {
+                                fetch('/notifications/' + id + '/read', {
+                                    method: 'POST',
+                                    headers: {
+                                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                                        'Content-Type': 'application/json'
+                                    }
+                                }).then(r => r.json()).then(d => {
+                                    if (d.success) {
+                                        const n = this.notifications.find(x => x.id === id);
+                                        if (n) {
+                                            n.is_read = true;
+                                            this.unreadCount--;
+                                        }
+                                    }
+                                });
+                            },
+                        
+                            markAllRead() {
+                                fetch('{{ route('user.notifications.mark-read') }}', {
+                                    method: 'POST',
+                                    headers: {
+                                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                                        'Content-Type': 'application/json'
+                                    }
+                                }).then(r => r.json()).then(d => {
+                                    if (d.success) {
+                                        this.unreadCount = 0;
+                                        this.notifications.forEach(n => n.is_read = true);
+                                    }
+                                });
+                            }
+                        }" class="relative inline-block">
+                            <button @click="toggleDropdown()"
+                                class="relative p-2 text-gray-700 hover:text-teal-600 transition">
+                                <i class="fas fa-bell text-xl"></i>
+                                <span x-show="unreadCount > 0" x-text="unreadCount"
+                                    class="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full px-1.5 py-0.5 min-w-[18px] text-center">
+                                </span>
+                            </button>
+
+                            <div x-show="isOpen" @click.away="isOpen = false"
+                                class="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-xl shadow-xl overflow-hidden z-50 max-h-[500px]">
+                                <div class="p-4 border-b border-gray-200 flex justify-between items-center">
+                                    <h3 class="font-bold text-gray-800">Notifications</h3>
+                                    <button x-show="unreadCount > 0" @click="markAllRead()"
+                                        class="text-sm text-teal-600 hover:text-teal-700">
+                                        Mark all as read
+                                    </button>
+                                </div>
+                                <div class="overflow-y-auto max-h-80">
+                                    <template x-for="notification in notifications" :key="notification.id">
+                                        <div class="p-4 border-b border-gray-100 hover:bg-gray-50 transition cursor-pointer"
+                                            :class="notification.is_read ? '' : 'bg-blue-50'"
+                                            @click="markRead(notification.id)">
+                                            <div class="flex items-start gap-3">
+                                                <div class="flex-shrink-0 mt-1">
+                                                    <i class="fas fa-bell text-teal-500"></i>
+                                                </div>
+                                                <div class="flex-1 min-w-0">
+                                                    <p class="text-sm text-gray-800" x-text="notification.message"></p>
+                                                    <p class="text-xs text-gray-500" x-text="notification.time_ago"></p>
+                                                </div>
+                                                <template x-if="!notification.is_read">
+                                                    <span
+                                                        class="flex-shrink-0 w-2 h-2 bg-blue-500 rounded-full mt-2"></span>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </template>
+                                    <template x-if="notifications.length === 0">
+                                        <div class="p-8 text-center text-gray-500">
+                                            <i class="fas fa-bell-slash text-3xl mb-2 block"></i>
+                                            <p>No notifications</p>
+                                        </div>
+                                    </template>
+                                </div>
+                                <div class="p-3 border-t border-gray-200 text-center">
+                                    <a href="{{ route('user.notifications') }}"
+                                        class="text-sm text-teal-600 hover:text-teal-700">
+                                        View all notifications
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    @endauth
                 </div>
 
                 <!-- RIGHT SIDE -->
@@ -500,7 +846,24 @@
             }
         });
     </script>
+    <!-- Add Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 
+    <script>
+        // Manual initialization if Vite fails
+        document.addEventListener('DOMContentLoaded', function() {
+            if (typeof window.Echo === 'undefined' && typeof Pusher !== 'undefined') {
+                window.Echo = new Echo({
+                    broadcaster: 'pusher',
+                    key: '{{ env('PUSHER_APP_KEY') }}',
+                    cluster: '{{ env('PUSHER_APP_CLUSTER') }}',
+                    forceTLS: true,
+                    encrypted: true
+                });
+                console.log('✅ Echo initialized manually');
+            }
+        });
+    </script>
     @stack('scripts')
 
 </body>

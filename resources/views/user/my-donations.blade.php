@@ -9,6 +9,26 @@
             <p class="text-teal-100">Track all the clothes you've donated</p>
         </div>
 
+        <!-- ✅ ADD THIS: Display success/error messages -->
+        @if (session('success'))
+            <div class="bg-green-100 border-l-4 border-green-500 text-green-700 px-4 py-3 rounded-lg mb-6 shadow-sm"
+                role="alert">
+                <div class="flex items-center">
+                    <i class="fas fa-check-circle text-green-500 mr-3 text-lg"></i>
+                    <span>{{ session('success') }}</span>
+                </div>
+            </div>
+        @endif
+
+        @if (session('error'))
+            <div class="bg-red-100 border-l-4 border-red-500 text-red-700 px-4 py-3 rounded-lg mb-6 shadow-sm" role="alert">
+                <div class="flex items-center">
+                    <i class="fas fa-exclamation-circle text-red-500 mr-3 text-lg"></i>
+                    <span>{{ session('error') }}</span>
+                </div>
+            </div>
+        @endif
+
         @if ($donations->count() > 0)
             <div class="space-y-6">
                 @foreach ($donations as $donation)
@@ -69,10 +89,24 @@
                                 <div class="text-sm text-gray-500">
                                     <i class="fas fa-store mr-1"></i> {{ $donation->admin->name ?? 'Collection Center' }}
                                 </div>
-                                <a href="{{ route('user.donation.show', $donation->id) }}"
-                                    class="text-teal-600 hover:text-teal-700 text-sm font-semibold">
-                                    View Details <i class="fas fa-arrow-right ml-1"></i>
-                                </a>
+                                <div class="flex items-center gap-3">
+                                    <!-- 🔔 CANCEL BUTTON - Only show for pending donations -->
+                                    @if ($donation->status === 'pending')
+                                        <form action="{{ route('user.donation.cancel', $donation->id) }}" method="POST"
+                                            onsubmit="return confirm('Are you sure you want to cancel this donation? This action cannot be undone.');"
+                                            class="inline">
+                                            @csrf
+                                            <button type="submit"
+                                                class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg transition text-sm">
+                                                <i class="fas fa-times mr-1"></i> Cancel
+                                            </button>
+                                        </form>
+                                    @endif
+                                    <a href="{{ route('user.donation.show', $donation->id) }}"
+                                        class="text-teal-600 hover:text-teal-700 text-sm font-semibold">
+                                        View Details <i class="fas fa-arrow-right ml-1"></i>
+                                    </a>
+                                </div>
                             </div>
                         </div>
                     </div>

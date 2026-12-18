@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminAuthController;
+use App\Http\Controllers\Admin\AdminNotificationController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\DonationManageController;
 use App\Http\Controllers\Admin\InventoryController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\DonationController;
 use App\Http\Controllers\EsewaController;
 use App\Http\Controllers\KhaltiController;
 use App\Http\Controllers\LoginController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\UserHomeController;
@@ -91,6 +93,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/donate', [DonationController::class, 'store'])->name('user.donate.store');
     Route::get('/my-donations', [DonationController::class, 'myDonations'])->name('user.my-donations');
     Route::get('/donation/{id}', [DonationController::class, 'show'])->name('user.donation.show');
+    Route::post('/donation/{id}/cancel', [DonationController::class, 'cancel'])->name('user.donation.cancel');
 
     // Cart routes
     Route::post('/cart/add', [CartController::class, 'add'])->name('cart.add');
@@ -123,6 +126,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/khalti/verify', [KhaltiController::class, 'verify'])->name('khalti.verify');
     Route::get('/khalti/success', [KhaltiController::class, 'khaltiSuccess'])->name('khalti.success');
     Route::get('/khalti/failure', [KhaltiController::class, 'khaltiFailure'])->name('khalti.failure');
+
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('user.notifications');
+    Route::get('/api/notifications/latest', [NotificationController::class, 'latest'])->name('user.notifications.latest');
+    Route::post('/notifications/mark-read', [NotificationController::class, 'markAllAsRead'])->name('user.notifications.mark-read');
+    Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('user.notifications.read');
+    Route::delete('/notifications/{id}', [NotificationController::class, 'destroy'])->name('user.notifications.destroy');
 });
 
 Route::get('/admin/{id}/edit', [AdminController::class, 'edit'])->name('admin.edit');
@@ -202,6 +211,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/settings/add-admin', [SettingController::class, 'addAdmin'])->name('settings.add-admin');
         Route::delete('/settings/delete-admin/{id}', [SettingController::class, 'deleteAdmin'])->name('settings.delete-admin');
         Route::post('/settings/backup', [SettingController::class, 'backupDatabase'])->name('settings.backup');
+
+        Route::get('/notifications', [AdminNotificationController::class, 'index'])->name('admin.notifications.index');
+        Route::get('/notifications/latest', [AdminNotificationController::class, 'latest'])->name('admin.notifications.latest');
+        Route::post('/notifications/{id}/read', [AdminNotificationController::class, 'markAsRead'])->name('admin.notifications.read');
+        Route::post('/notifications/mark-all-read', [AdminNotificationController::class, 'markAllRead'])->name('admin.notifications.mark-all-read');
+        Route::delete('/notifications/{id}', [AdminNotificationController::class, 'destroy'])->name('admin.notifications.destroy');
     });
 });
 
@@ -220,3 +235,109 @@ Route::get('/social/twitter', function () {
 Route::get('/social/linkedin', function () {
     return view('social.linkedin');
 })->name('social.linkedin');
+
+// use App\Models\Notification;
+
+// Route::get('/test-notification', function () {
+//     $notification = Notification::create([
+//         'user_id' => auth()->id(),
+//         'message' => '🎉 Your Pusher notification is working!',
+//         'is_read' => false,
+//     ]);
+
+//     return '✅ Notification sent! Check browser for real-time alert.';
+// })->middleware('auth');
+
+// use Illuminate\Support\Facades\Broadcast;
+
+// // Route::post('/broadcasting/auth', function (Request $request) {
+// //     return Broadcast::auth($request);
+// // });
+
+// Route::get('/test-broadcast-auth', function () {
+//     $pusher = new Pusher\Pusher(
+//         env('PUSHER_APP_KEY'),
+//         env('PUSHER_APP_SECRET'),
+//         env('PUSHER_APP_ID'),
+//         ['cluster' => env('PUSHER_APP_CLUSTER')]
+//     );
+
+//     try {
+//         $pusher->trigger('private-user.'.auth()->id(), 'test.event', ['message' => 'test']);
+
+//         return '✅ Broadcasting works!';
+//     } catch (Exception $e) {
+//         return '❌ Error: '.$e->getMessage();
+//     }
+// })->middleware('auth');
+
+// use App\Events\NewNotificationEvent;
+
+// Route::get('/test-admin-notification', function () {
+//     $adminId = 4; // Use your admin ID (from the console output)
+
+//     // Create notification in database
+//     $notification = Notification::create([
+//         'user_id' => null,
+//         'admin_id' => $adminId,
+//         'message' => '🔔 Test notification at '.now()->format('H:i:s'),
+//         'type' => 'system',
+//         'is_read' => false,
+//         'recipient_type' => 'admin',
+//     ]);
+
+//     // Manually broadcast the event
+//     broadcast(new NewNotificationEvent($notification));
+
+//     return '✅ Notification sent to admin.'.$adminId.' at '.now()->format('H:i:s');
+// })->middleware('auth:admin');
+
+use App\Models\Notification;
+
+Route::get('/test-notification', function () {
+    $notification = Notification::create([
+        'user_id' => auth()->id(),
+        'message' => '🎉 Your Pusher notification is working!',
+        'is_read' => false,
+    ]);
+
+    return '✅ Notification sent! Check browser for real-time alert.';
+})->middleware('auth');
+
+Route::get('/test-broadcast-auth', function () {
+    $pusher = new Pusher\Pusher(
+        env('PUSHER_APP_KEY'),
+        env('PUSHER_APP_SECRET'),
+        env('PUSHER_APP_ID'),
+        ['cluster' => env('PUSHER_APP_CLUSTER')]
+    );
+
+    try {
+        $pusher->trigger('private-user.'.auth()->id(), 'test.event', ['message' => 'test']);
+
+        return '✅ Broadcasting works!';
+    } catch (Exception $e) {
+        return '❌ Error: '.$e->getMessage();
+    }
+})->middleware('auth');
+
+use App\Events\NewNotificationEvent;
+
+Route::get('/test-admin-notification', function () {
+    $adminId = 4; // Use your admin ID (from the console output)
+
+    // Create notification in database
+    $notification = Notification::create([
+        'user_id' => null,
+        'admin_id' => $adminId,
+        'message' => '🔔 Test notification at '.now()->format('H:i:s'),
+        'type' => 'system',
+        'is_read' => false,
+        'recipient_type' => 'admin',
+    ]);
+
+    // Manually broadcast the event
+    broadcast(new NewNotificationEvent($notification));
+
+    return '✅ Notification sent to admin.'.$adminId.' at '.now()->format('H:i:s');
+})->middleware('auth:admin');

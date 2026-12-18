@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Cloth;
 use App\Models\ClothRequest;
+use App\Models\Notification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -114,6 +115,18 @@ class RequestManageController extends Controller
 
             DB::commit();
 
+            // 🔔 NOTIFICATION: Notify the user that their request was approved
+            if ($clothRequest->receiver) {
+                Notification::create([
+                    'user_id' => $clothRequest->receiver_id,
+                    'admin_id' => null,
+                    'message' => '✅ Your request for "'.$cloth->name.'" has been approved and is ready for pickup!',
+                    'type' => 'request_approved',
+                    'is_read' => false,
+                    'recipient_type' => 'user',
+                ]);
+            }
+
             return redirect()->route('admin.requests.index')
                 ->with('success', '✓ Request approved! Inventory updated.');
         } catch (\Exception $e) {
@@ -131,6 +144,18 @@ class RequestManageController extends Controller
 
         $clothRequest->status = 'rejected';
         $clothRequest->save();
+
+        // 🔔 NOTIFICATION: Notify the user that their request was rejected
+        if ($clothRequest->receiver) {
+            Notification::create([
+                'user_id' => $clothRequest->receiver_id,
+                'admin_id' => null,
+                'message' => '❌ Your request for "'.$clothRequest->cloth->name.'" has been rejected. Please contact support for more information.',
+                'type' => 'request_rejected',
+                'is_read' => false,
+                'recipient_type' => 'user',
+            ]);
+        }
 
         return redirect()->route('admin.requests.index')
             ->with('success', 'Request rejected successfully');

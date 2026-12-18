@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Notification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -64,6 +65,16 @@ class UserProfileController extends Controller
             'address' => $request->address,
         ]);
 
+        // 🔔 NOTIFICATION: Profile updated
+        Notification::create([
+            'user_id' => $user->id,
+            'admin_id' => null,
+            'message' => '✅ Your profile has been updated successfully!',
+            'type' => 'profile_update',
+            'is_read' => false,
+            'recipient_type' => 'user',
+        ]);
+
         return back()->with('success', 'Profile updated successfully!');
     }
 
@@ -84,6 +95,16 @@ class UserProfileController extends Controller
 
         $user->update([
             'password' => \Hash::make($request->new_password),
+        ]);
+
+        // 🔔 NOTIFICATION: Password changed
+        Notification::create([
+            'user_id' => $user->id,
+            'admin_id' => null,
+            'message' => '🔒 Your password has been changed successfully!',
+            'type' => 'password_change',
+            'is_read' => false,
+            'recipient_type' => 'user',
         ]);
 
         return back()->with('success', 'Password updated successfully!');

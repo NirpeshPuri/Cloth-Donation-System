@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Admin;
 use App\Models\CartItem;
 use App\Models\Cloth;
 use App\Models\ClothRequest;
+use App\Models\Notification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -95,6 +97,7 @@ class CartController extends Controller
         }
 
         // Create requests for each cart item
+        $clothNames = [];
         foreach ($cartItems as $item) {
             ClothRequest::create([
                 'receiver_id' => Auth::id(),
@@ -103,6 +106,72 @@ class CartController extends Controller
                 'quantity' => $item->quantity,
                 'status' => 'pending',
             ]);
+            $clothNames[] = $item->cloth->name;
+        }
+
+        // 🔔 NOTIFICATION 1: To User (individual) - SAME AS REQUEST CONTROLLER
+        $clothNameList = implode(', ', array_unique($clothNames));
+        $totalItems = $cartItems->sum('quantity');
+
+        Notification::create([
+            'user_id' => Auth::id(),
+            'admin_id' => null,
+            'message' => '📦 Your cart checkout for "'.$clothNameList.'" ('.$totalItems.' items) has been submitted!',
+            'type' => 'request',
+            'is_read' => false,
+            'recipient_type' => 'user',
+        ]);
+
+        // 🔔 NOTIFICATION 2: To Admin (grouped by total pending requests) - SAME AS REQUEST CONTROLLER
+        // Group by admin to send one notification per admin
+        $adminGroups = [];
+        foreach ($cartItems as $item) {
+            $adminId = $item->cloth->admin_id;
+            if (! isset($adminGroups[$adminId])) {
+                $adminGroups[$adminId] = [];
+            }
+            $adminGroups[$adminId][] = $item->cloth->name;
+        }
+
+        foreach ($adminGroups as $adminId => $clothNamesForAdmin) {
+            $admin = Admin::find($adminId);
+            if ($admin) {
+                // Get total pending requests for this admin
+                $totalPending = ClothRequest::where('admin_id', $adminId)
+                    ->where('status', 'pending')
+                    ->count();
+
+                // Build message with total count - SAME AS REQUEST CONTROLLER
+                $message = '📋 You have '.$totalPending.' pending request';
+                if ($totalPending > 1) {
+                    $message .= 's';
+                }
+                $message .= ' from cart checkout.';
+
+                // Check if notification already exists (update instead of create new) - SAME AS REQUEST CONTROLLER
+                $existingNotification = Notification::where('admin_id', $adminId)
+                    ->where('type', 'request_summary')
+                    ->where('is_read', false)
+                    ->first();
+
+                if ($existingNotification) {
+                    // Update existing notification
+                    $existingNotification->update([
+                        'message' => $message,
+                        'updated_at' => now(),
+                    ]);
+                } else {
+                    // Create new notification
+                    Notification::create([
+                        'user_id' => null,
+                        'admin_id' => $adminId,
+                        'message' => $message,
+                        'type' => 'request_summary',
+                        'is_read' => false,
+                        'recipient_type' => 'admin',
+                    ]);
+                }
+            }
         }
 
         // Clear cart

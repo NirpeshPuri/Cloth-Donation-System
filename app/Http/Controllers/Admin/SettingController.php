@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
+use App\Models\Notification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -76,6 +77,16 @@ class SettingController extends Controller
         }
 
         $admin->update($adminData);
+
+        // 🔔 NOTIFICATION: Admin profile updated
+        Notification::create([
+            'user_id' => null,
+            'admin_id' => $admin->id,
+            'message' => '✅ Your profile has been updated successfully!',
+            'type' => 'profile_update',
+            'is_read' => false,
+            'recipient_type' => 'admin',
+        ]);
 
         return redirect()->route('admin.settings.index')->with('success', 'Profile updated successfully!');
     }

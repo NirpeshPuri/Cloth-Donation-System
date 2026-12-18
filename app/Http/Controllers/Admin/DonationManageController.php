@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Cloth;
 use App\Models\Donation;
+use App\Models\Notification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -141,6 +142,19 @@ class DonationManageController extends Controller
 
             DB::commit();
 
+            // 🔔 NOTIFICATION: Notify the donor that their donation was approved
+            if ($donation->donor) {
+                $itemNames = $donation->items->pluck('cloth_name')->implode(', ');
+                Notification::create([
+                    'user_id' => $donation->donor_id,
+                    'admin_id' => null,
+                    'message' => '✅ Your donation for "'.$itemNames.'" has been approved and added to inventory!',
+                    'type' => 'donation_approved',
+                    'is_read' => false,
+                    'recipient_type' => 'user',
+                ]);
+            }
+
             return redirect()->route('admin.donations.index')
                 ->with('success', '✓ Donation approved!');
         } catch (\Exception $e) {
@@ -157,6 +171,19 @@ class DonationManageController extends Controller
 
         $donation->status = 'rejected';
         $donation->save();
+
+        // 🔔 NOTIFICATION: Notify the donor that their donation was rejected
+        if ($donation->donor) {
+            $itemNames = $donation->items->pluck('cloth_name')->implode(', ');
+            Notification::create([
+                'user_id' => $donation->donor_id,
+                'admin_id' => null,
+                'message' => '❌ Your donation for "'.$itemNames.'" has been rejected. Please contact support for more information.',
+                'type' => 'donation_rejected',
+                'is_read' => false,
+                'recipient_type' => 'user',
+            ]);
+        }
 
         return redirect()->route('admin.donations.index')
             ->with('success', 'Donation rejected successfully');

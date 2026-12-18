@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Admin;
 use App\Models\Donation;
 use App\Models\DonationItem;
+use App\Models\Notification;
 use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -196,6 +197,69 @@ class DonationController extends Controller
                 Log::info("Donation item {$index} created");
             }
 
+            // 🔔 NOTIFICATION 1: To User (individual)
+            Notification::create([
+                'user_id' => Auth::id(),
+                'admin_id' => null,
+                'message' => '🎉 Thank you for your donation! Your items have been submitted.',
+                'type' => 'donation',
+                'is_read' => false,
+                'recipient_type' => 'user',
+            ]);
+
+            // 🔔 NOTIFICATION 2: To Admin (grouped by total donations)
+            // FIX: Use $request->admin_id instead of undefined $adminId
+            $adminId = $request->admin_id;
+            $admin = Admin::find($adminId);
+
+            if ($admin) {
+                // Get total donations for this admin
+                $totalDonations = Donation::where('admin_id', $adminId)
+                    ->where('status', 'pending')
+                    ->count();
+
+                // Get total items donated
+                $totalItems = DonationItem::whereHas('donation', function ($q) use ($adminId) {
+                    $q->where('admin_id', $adminId)
+                        ->where('status', 'pending');
+                })->sum('quantity');
+
+                // Build message with total count
+                $message = '📦 You have '.$totalDonations.' pending donation';
+                if ($totalDonations > 1) {
+                    $message .= 's';
+                }
+                $message .= ' with '.$totalItems.' total item';
+                if ($totalItems > 1) {
+                    $message .= 's';
+                }
+                $message .= ' waiting for approval.';
+
+                // Check if notification already exists (update instead of create new)
+                $existingNotification = Notification::where('admin_id', $admin->id)
+                    ->where('type', 'donation_summary')
+                    ->where('is_read', false)
+                    ->first();
+
+                if ($existingNotification) {
+                    // Update existing notification
+                    $existingNotification->update([
+                        'message' => $message,
+                        'updated_at' => now(),
+                    ]);
+                } else {
+                    // Create new notification
+                    Notification::create([
+                        'user_id' => null,
+                        'admin_id' => $admin->id,
+                        'message' => $message,
+                        'type' => 'donation_summary',
+                        'is_read' => false,
+                        'recipient_type' => 'admin',
+                    ]);
+                }
+            }
+
             DB::commit();
             Log::info('Transaction committed successfully');
             Log::info('=== DONATION STORE METHOD COMPLETED ===');
@@ -239,6 +303,63 @@ class DonationController extends Controller
             Log::error('Error in myDonations: '.$e->getMessage());
 
             return back()->with('error', 'Error loading donations: '.$e->getMessage());
+        }
+    }
+
+    /**
+     * Cancel a donation (only if pending)
+     */
+    public function cancel($id)
+    {
+        try {
+            Log::info('Cancel donation attempt', [
+                'donation_id' => $id,
+                'user_id' => Auth::id(),
+            ]);
+
+            // Find the donation - only if it belongs to the user and is pending
+            $donation = Donation::where('donor_id', Auth::id())
+                ->where('id', $id)
+                ->where('status', 'pending')
+                ->with('items')
+                ->first();
+
+            if (! $donation) {
+                Log::warning('Donation not found or cannot be cancelled', [
+                    'donation_id' => $id,
+                    'user_id' => Auth::id(),
+                ]);
+
+                return redirect()->route('user.my-donations')
+                    ->with('error', 'Donation not found or cannot be cancelled');
+            }
+
+            // Get the donation items before updating
+            $itemNames = $donation->items->pluck('cloth_name')->implode(', ');
+            $totalItems = $donation->items->sum('quantity');
+
+            // Update status to cancelled
+            $donation->status = 'cancelled';
+            $donation->save();
+
+            Log::info('Donation cancelled successfully', [
+                'donation_id' => $donation->id,
+                'items' => $itemNames,
+                'total_items' => $totalItems,
+            ]);
+
+            return redirect()->route('user.my-donations')
+                ->with('success', 'Donation cancelled successfully');
+
+        } catch (\Exception $e) {
+            Log::error('Cancel donation error: '.$e->getMessage(), [
+                'donation_id' => $id,
+                'user_id' => Auth::id(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            return redirect()->route('user.my-donations')
+                ->with('error', 'Error cancelling donation: '.$e->getMessage());
         }
     }
 
